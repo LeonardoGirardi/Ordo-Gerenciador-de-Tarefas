@@ -1,0 +1,44 @@
+# Test stack, isolated from the development database.
+#
+#   docker compose -f compose.test.yaml run --rm backend-test
+#   docker compose -f compose.test.yaml run --rm frontend-test
+#   docker compose -f compose.test.yaml down -v
+
+name: ordo-test
+
+services:
+  db-test:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ordo_test
+      POSTGRES_PASSWORD: ordo_test
+      POSTGRES_DB: ordo_test
+    # tmpfs: the data never touches disk, which makes the suite faster and
+    # guarantees a clean database on every run.
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ordo_test -d ordo_test']
+      interval: 3s
+      timeout: 5s
+      retries: 15
+
+  backend-test:
+    build:
+      context: ./ordo-backend
+      target: test
+    environment:
+      NODE_ENV: test
+      DATABASE_URL: postgres://ordo_test:ordo_test@db-test:5432/ordo_test
+      JWT_ACCESS_SECRET: test-access-secret-that-is-long-enough-for-zod
+      JWT_REFRESH_SECRET: test-refresh-secret-that-is-long-enough-and-different
+      BCRYPT_ROUNDS: 10
+      LOG_LEVEL: silent
+    depends_on:
+      db-test:
+        condition: service_healthy
+
+  frontend-test:
+    build:
+      context: ./ordo-frontend
+      target: test

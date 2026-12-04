@@ -1,59 +1,21 @@
-# OrdoFrontend
+# ordo-frontend
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 19.2.4.
+Angular 19 single-page app for Ordo. See the [root README](../README.md) for setup,
+architecture and the API reference.
 
-## Development server
-
-To start a local development server, run:
-
-```bash
-ng serve
-```
-
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
-
-## Code scaffolding
-
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+Everything runs in Docker; no local Node installation is required.
 
 ```bash
-ng generate component component-name
+make dev            # from the repository root: dev server on :4200
+make test-frontend  # headless Chrome unit tests
+make lint           # ESLint over TypeScript and templates
 ```
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+Inside a container (`docker compose -f compose.test.yaml run --rm --entrypoint sh frontend-test`):
 
-```bash
-ng generate --help
-```
-
-## Building
-
-To build the project run:
-
-```bash
-ng build
-```
-
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Karma](https://karma-runner.github.io) test runner, use the following command:
-
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+| Script          | Description                        |
+| --------------- | ---------------------------------- |
+| `npm start`     | Dev server with the `/api` proxy   |
+| `npm run build` | Production bundle into `dist/`     |
+| `npm test`      | Karma + Jasmine, headless          |
+| `npm run lint`  | ESLint                             |

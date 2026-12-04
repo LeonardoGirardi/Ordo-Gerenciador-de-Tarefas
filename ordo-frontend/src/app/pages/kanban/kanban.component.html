@@ -1,135 +1,87 @@
 <div class="container-fluid mt-5 pt-4">
-  <!-- Header com a data atual -->
   <div class="row mb-4">
     <div class="col-12">
       <h2 class="text-center mb-2 pt-3">Quadro de Tarefas</h2>
-      <p class="text-center text-muted">{{ getFormattedDate() }}</p>
+      <p class="text-center text-muted">{{ formattedDate() }}</p>
     </div>
   </div>
 
-  <!-- Kanban Board -->
-  <div class="row">
-    <!-- Coluna A Fazer -->
-    <div class="col-md-4 mb-4">
-      <div class="kanban-column">
-        <h5 class="text-primary mb-3 column-header">
-          <i class="fas fa-clock"></i> A Fazer
-          <span class="badge bg-primary ms-2">{{ tarefasAFazer.length }}</span>
-        </h5>
-        <div class="column-content">
-          <div class="card mb-3 task-card" *ngFor="let tarefa of tarefasAFazer">
-            <div class="card-body position-relative">
-              <!-- Botão deletar -->
-              <button class="btn btn-sm btn-light delete-btn"
-                      (click)="deleteTask(tarefa.id)"
-                      title="Excluir tarefa">
-                <i class="fas fa-trash-alt text-danger small"></i>
-              </button>
+  @if (error()) {
+    <div class="alert alert-danger" role="alert">{{ error() }}</div>
+  }
 
-              <h6 class="card-title">{{ tarefa.titulo }}</h6>
-              <p class="card-text">{{ tarefa.descricao }}</p>
-              <button
-                class="btn btn-sm btn-outline-warning move-btn"
-                (click)="moveTask(tarefa.id.toString(), getNextStatus(tarefa.status))">
+  @if (loading()) {
+    <div class="text-center py-5">
+      <span class="spinner-border text-primary" aria-hidden="true"></span>
+      <p class="text-muted mt-3 mb-0">Carregando tarefas...</p>
+    </div>
+  } @else {
+    <div class="row">
+      @for (column of columns; track column.status) {
+        <div class="col-md-4 mb-4">
+          <div class="kanban-column">
+            <h5 class="mb-3 column-header" [class]="column.headerClass">
+              <i [class]="column.icon"></i> {{ column.label }}
+              <span class="badge ms-2" [class]="column.badgeClass">
+                {{ tasksFor(column.status).length }}
+              </span>
+            </h5>
 
-              <i class="fas fa-arrow-right"></i>
-                Mover para {{ getNextStatusLabel(tarefa.status) }}
-              </button>
+            <div class="column-content">
+              @for (task of tasksFor(column.status); track task.id) {
+                <div class="card mb-3 task-card">
+                  <div class="card-body position-relative">
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-light delete-btn"
+                      (click)="deleteTask(task)"
+                      [attr.aria-label]="'Excluir tarefa ' + task.title"
+                      title="Excluir tarefa"
+                    >
+                      <i class="fas fa-trash-alt text-danger small"></i>
+                    </button>
+
+                    <h6 class="card-title">{{ task.title }}</h6>
+                    <p class="card-text">{{ task.description }}</p>
+
+                    <button
+                      type="button"
+                      class="btn btn-sm move-btn"
+                      [class]="column.moveButtonClass"
+                      (click)="moveTask(task)"
+                    >
+                      <i [class]="column.moveIcon"></i>
+                      Mover para {{ nextStatusLabel(task.status) }}
+                    </button>
+                  </div>
+                </div>
+              } @empty {
+                <div class="empty-column">
+                  <i class="text-muted" [class]="column.emptyIcon"></i>
+                  <p class="text-muted mt-2">{{ column.emptyText }}</p>
+                </div>
+              }
             </div>
           </div>
-          <div *ngIf="tarefasAFazer.length === 0" class="empty-column">
-            <i class="fas fa-clipboard-list text-muted"></i>
-            <p class="text-muted mt-2">Nenhuma tarefa pendente</p>
-          </div>
         </div>
-      </div>
+      }
     </div>
+  }
 
-    <!-- Coluna Em Progresso -->
-    <div class="col-md-4 mb-4">
-      <div class="kanban-column">
-        <h5 class="text-warning mb-3 column-header">
-          <i class="fas fa-play"></i> Em Progresso
-          <span class="badge bg-warning ms-2">{{ tarefasEmProgresso.length }}</span>
-        </h5>
-        <div class="column-content">
-          <div class="card mb-3 task-card in-progress" *ngFor="let tarefa of tarefasEmProgresso">
-            <div class="card-body position-relative">
-              <!-- Botão deletar -->
-              <button class="btn btn-sm btn-light delete-btn"
-                      (click)="deleteTask(tarefa.id)"
-                      title="Excluir tarefa">
-                <i class="fas fa-trash-alt text-danger small"></i>
-              </button>
-
-              <h6 class="card-title">{{ tarefa.titulo }}</h6>
-              <p class="card-text">{{ tarefa.descricao }}</p>
-              <button
-                class="btn btn-sm btn-outline-success move-btn"
-                (click)="moveTask(tarefa.id.toString(), getNextStatus(tarefa.status))"
-              >
-                <i class="fas fa-arrow-right"></i>
-                Mover para {{ getNextStatusLabel(tarefa.status) }}
-              </button>
-            </div>
-          </div>
-          <div *ngIf="tarefasEmProgresso.length === 0" class="empty-column">
-            <i class="fas fa-spinner text-muted"></i>
-            <p class="text-muted mt-2">Nenhuma tarefa em progresso</p>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Coluna Concluído -->
-    <div class="col-md-4 mb-4">
-      <div class="kanban-column">
-        <h5 class="text-success mb-3 column-header">
-          <i class="fas fa-check"></i> Concluído
-          <span class="badge bg-success ms-2">{{ tarefasConcluidas.length }}</span>
-        </h5>
-        <div class="column-content">
-          <div class="card mb-3 task-card completed" *ngFor="let tarefa of tarefasConcluidas">
-            <div class="card-body position-relative">
-              <!-- Botão deletar -->
-              <button class="btn btn-sm btn-light delete-btn"
-                      (click)="deleteTask(tarefa.id)"
-                      title="Excluir tarefa">
-                <i class="fas fa-trash-alt text-danger small"></i>
-              </button>
-
-              <h6 class="card-title">{{ tarefa.titulo }}</h6>
-              <p class="card-text">{{ tarefa.descricao }}</p>
-              <button
-                class="btn btn-sm btn-outline-primary move-btn"
-                (click)="moveTask(tarefa.id.toString(), getNextStatus(tarefa.status))"
-              >
-                <i class="fas fa-redo"></i>
-                Mover para {{ getNextStatusLabel(tarefa.status) }}
-              </button>
-            </div>
-          </div>
-          <div *ngIf="tarefasConcluidas.length === 0" class="empty-column">
-            <i class="fas fa-check-circle text-muted"></i>
-            <p class="text-muted mt-2">Nenhuma tarefa concluída</p>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Botão flutuante para adicionar nova tarefa -->
   <button
+    type="button"
     class="btn btn-primary btn-floating"
     (click)="openModal()"
-    title="Nova Tarefa">
+    aria-label="Nova tarefa"
+    title="Nova Tarefa"
+  >
     <i class="fas fa-plus"></i>
   </button>
 
   <app-new-task-modal
-    [isOpen]="isModalOpen"
-    [currentDate]="currentDate"
-    (taskCreated)="closeModal()"
-    (modalClosed)="closeModal()">
-  </app-new-task-modal>
+    [isOpen]="modalOpen()"
+    [currentDate]="currentDate()"
+    (taskCreated)="onTaskCreated($event)"
+    (modalClosed)="closeModal()"
+  />
 </div>

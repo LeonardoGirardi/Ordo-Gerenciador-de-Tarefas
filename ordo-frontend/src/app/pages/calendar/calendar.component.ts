@@ -1,135 +1,93 @@
-import { Component, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { isSameDay, toIsoDate } from '../../core/utils/date.util';
 
-interface CalendarDay {
+export interface CalendarDay {
   date: Date;
   dayNumber: number;
   isCurrentMonth: boolean;
   isToday: boolean;
 }
 
+const DAYS_IN_GRID = 42; // six weeks, so the grid never changes height
+
 @Component({
   selector: 'app-calendar',
-  templateUrl: './calendar.component.html',
-  imports: [CommonModule],
   standalone: true,
-  styleUrls: ['./calendar.component.css']
+  templateUrl: './calendar.component.html',
+  styleUrls: ['./calendar.component.css'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class CalendarComponent implements OnInit {
-  today: Date = new Date();
-  currentMonth: Date = new Date();
-  calendarDays: CalendarDay[] = [];
-  monthNames: string[] = [
+export class CalendarComponent {
+  private readonly router = inject(Router);
+
+  readonly monthNames = [
     'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
-    'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
-  ];
-  dayNames: string[] = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+    'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro',
+  ] as const;
 
-  constructor(private router: Router) {}
+  readonly dayNames = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'] as const;
 
-  ngOnInit(): void {
-    this.generateCalendar();
-  }
+  readonly today = new Date();
+  private readonly viewMonth = signal(new Date(this.today.getFullYear(), this.today.getMonth(), 1));
 
-  generateCalendar(): void {
-    const year = this.currentMonth.getFullYear();
-    const month = this.currentMonth.getMonth();
+  readonly monthLabel = computed(() => {
+    const month = this.viewMonth();
+    return `${this.monthNames[month.getMonth()]} ${month.getFullYear()}`;
+  });
 
-    // Primeiro dia do mês
-    const firstDay = new Date(year, month, 1);
-    // Último dia do mês
-    const lastDay = new Date(year, month + 1, 0);
+  /**
+   * Grouped into weeks in the component rather than sliced in the template,
+   * which keeps the markup a plain nested loop.
+   */
+  readonly weeks = computed<CalendarDay[][]>(() => {
+    const month = this.viewMonth();
+    const year = month.getFullYear();
+    const monthIndex = month.getMonth();
+    const leadingBlanks = new Date(year, monthIndex, 1).getDay();
 
-    // Dia da semana do primeiro dia (0 = domingo)
-    const firstDayWeekday = firstDay.getDay();
-
-    this.calendarDays = [];
-
-    // Adiciona os dias do mês anterior para completar a primeira semana
-    for (let i = firstDayWeekday - 1; i >= 0; i--) {
-      const prevDate = new Date(year, month, -i);
-      this.calendarDays.push({
-        date: prevDate,
-        dayNumber: prevDate.getDate(),
-        isCurrentMonth: false,
-        isToday: this.isSameDay(prevDate, this.today)
+    const days: CalendarDay[] = [];
+    for (let offset = 0; offset < DAYS_IN_GRID; offset += 1) {
+      // Day 1 - leadingBlanks lands on the right day of the previous month,
+      // and Date normalises any overflow past the end of the month.
+      const date = new Date(year, monthIndex, offset - leadingBlanks + 1);
+      days.push({
+        date,
+        dayNumber: date.getDate(),
+        isCurrentMonth: date.getMonth() === monthIndex,
+        isToday: isSameDay(date, this.today),
       });
     }
 
-    // Adiciona todos os dias do mês atual
-    for (let day = 1; day <= lastDay.getDate(); day++) {
-      const date = new Date(year, month, day);
-      this.calendarDays.push({
-        date: date,
-        dayNumber: day,
-        isCurrentMonth: true,
-        isToday: this.isSameDay(date, this.today)
-      });
-    }
-
-    // Adiciona os dias do próximo mês para completar a última semana
-    const totalCells = 42; // 6 semanas x 7 dias
-    const remainingCells = totalCells - this.calendarDays.length;
-
-    for (let day = 1; day <= remainingCells; day++) {
-      const nextDate = new Date(year, month + 1, day);
-      this.calendarDays.push({
-        date: nextDate,
-        dayNumber: day,
-        isCurrentMonth: false,
-        isToday: this.isSameDay(nextDate, this.today)
-      });
-    }
-  }
-
-  isSameDay(date1: Date, date2: Date): boolean {
-    return date1.getDate() === date2.getDate() &&
-      date1.getMonth() === date2.getMonth() &&
-      date1.getFullYear() === date2.getFullYear();
-  }
-
-  onDayClick(calendarDay: CalendarDay): void {
-    const year = calendarDay.date.getFullYear();
-    const month = String(calendarDay.date.getMonth() + 1).padStart(2, '0');
-    const day = String(calendarDay.date.getDate()).padStart(2, '0');
-    const dateString = `${year}-${month}-${day}`;
-
-    this.router.navigate(['/kanban'], { queryParams: { date: dateString } });
-  }
+    return Array.from({ length: DAYS_IN_GRID / 7 }, (_, week) =>
+      days.slice(week * 7, week * 7 + 7),
+    );
+  });
 
   previousMonth(): void {
-    this.currentMonth = new Date(this.currentMonth.getFullYear(), this.currentMonth.getMonth() - 1, 1);
-    this.generateCalendar();
+    this.shiftMonth(-1);
   }
 
   nextMonth(): void {
-    this.currentMonth = new Date(this.currentMonth.getFullYear(), this.currentMonth.getMonth() + 1, 1);
-    this.generateCalendar();
-  }
-
-  getCurrentMonthYear(): string {
-    const monthName = this.monthNames[this.currentMonth.getMonth()];
-    const year = this.currentMonth.getFullYear();
-    return `${monthName} ${year}`;
+    this.shiftMonth(1);
   }
 
   goToToday(): void {
-    this.currentMonth = new Date();
-    this.generateCalendar();
+    this.viewMonth.set(new Date(this.today.getFullYear(), this.today.getMonth(), 1));
   }
 
-  getDayButtonClass(calendarDay: CalendarDay): string {
-    let classes = 'btn day-btn';
+  dayButtonClass(day: CalendarDay): string {
+    if (day.isToday) return 'btn day-btn btn-primary';
+    if (day.isCurrentMonth) return 'btn day-btn btn-outline-secondary';
+    return 'btn day-btn btn-outline-light text-muted';
+  }
 
-    if (calendarDay.isToday) {
-      classes += ' btn-primary';
-    } else if (calendarDay.isCurrentMonth) {
-      classes += ' btn-outline-secondary';
-    } else {
-      classes += ' btn-outline-light text-muted';
-    }
+  openDay(day: CalendarDay): void {
+    void this.router.navigate(['/kanban'], { queryParams: { date: toIsoDate(day.date) } });
+  }
 
-    return classes;
+  private shiftMonth(delta: number): void {
+    const current = this.viewMonth();
+    this.viewMonth.set(new Date(current.getFullYear(), current.getMonth() + delta, 1));
   }
 }

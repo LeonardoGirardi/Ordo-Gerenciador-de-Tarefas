@@ -1,111 +1,76 @@
-<!-- Modal Overlay -->
-<div *ngIf="isOpen" class="modal fade show d-block" tabindex="-1" role="dialog" (click)="onBackdropClick($event)">
-  <div class="modal-dialog modal-dialog-centered" role="document">
-    <div class="modal-content">
+@if (isOpen()) {
+  <!-- Bootstrap's modal classes, kept so the component stylesheet still
+       applies; visibility is driven by Angular rather than Bootstrap's JS. -->
+  <div
+    class="modal fade show d-block"
+    tabindex="-1"
+    role="dialog"
+    (click)="onBackdropClick($event)"
+    (keydown.escape)="cancel()"
+  >
+    <div class="modal-dialog modal-dialog-centered" role="document">
+      <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="newTaskTitle">
+        <div class="modal-header">
+          <h5 class="modal-title" id="newTaskTitle">
+            <i class="fas fa-plus-circle me-1"></i>
+            Nova Tarefa
+          </h5>
+          <button type="button" class="btn-close" aria-label="Fechar" (click)="cancel()"></button>
+        </div>
 
-      <!-- Header -->
-      <div class="modal-header">
-        <h5 class="modal-title">
-          <i class="fas fa-plus-circle text-primary me-1"></i>
-          Nova Tarefa
-        </h5>
-        <button type="button" class="btn-close" aria-label="Fechar" (click)="onCancel()"></button>
+        <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+          <div class="modal-body">
+            <div class="mb-3">
+              <label for="taskTitle" class="form-label">
+                Título <span class="text-danger">*</span>
+              </label>
+              <input
+                id="taskTitle"
+                type="text"
+                class="form-control"
+                formControlName="title"
+                placeholder="Digite o título da tarefa..."
+                maxlength="140"
+                [class.is-invalid]="form.controls.title.touched && form.controls.title.invalid"
+              />
+              @if (form.controls.title.touched && form.controls.title.invalid) {
+                <div class="invalid-feedback">O título precisa ter ao menos 3 caracteres.</div>
+              }
+            </div>
+
+            <div class="mb-3">
+              <label for="taskDescription" class="form-label">Descrição</label>
+              <textarea
+                id="taskDescription"
+                class="form-control"
+                formControlName="description"
+                rows="3"
+                maxlength="2000"
+                placeholder="Digite a descrição da tarefa..."
+              ></textarea>
+            </div>
+
+            <div class="alert-info p-2 rounded small mb-0">
+              • A tarefa será criada com status <strong>"A Fazer"</strong>
+            </div>
+
+            @if (error()) {
+              <div class="alert alert-danger mt-3 mb-0" role="alert">{{ error() }}</div>
+            }
+          </div>
+
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" (click)="cancel()">Cancelar</button>
+            <button type="submit" class="btn btn-primary" [disabled]="form.invalid || submitting()">
+              @if (submitting()) {
+                <i class="fas fa-spinner fa-spin me-1"></i>Criando...
+              } @else {
+                Criar tarefa
+              }
+            </button>
+          </div>
+        </form>
       </div>
-
-      <!-- Formulário -->
-      <form (ngSubmit)="onSubmit()" novalidate>
-        <div class="modal-body">
-
-          <!-- Campo Título -->
-          <div class="mb-3">
-            <label for="titulo" class="form-label">
-              Título <span class="text-danger">*</span>
-            </label>
-            <input
-              type="text"
-              id="titulo"
-              name="titulo"
-              class="form-control"
-              [(ngModel)]="titulo"
-              [class.is-invalid]="titulo.length > 0 && !isTituloValid"
-              [class.is-valid]="isTituloValid"
-              placeholder="Digite o título da tarefa..."
-              maxlength="100"
-              required
-              autofocus
-            />
-            <div *ngIf="titulo.length > 0 && !isTituloValid" class="invalid-feedback">
-              O título deve ter pelo menos 3 caracteres.
-            </div>
-            <div *ngIf="isTituloValid" class="valid-feedback">
-              Título válido!
-            </div>
-          </div>
-
-          <!-- Campo Descrição -->
-          <div class="mb-3">
-            <label for="descricao" class="form-label">
-              Descrição <span class="text-danger">*</span>
-            </label>
-            <textarea
-              id="descricao"
-              name="descricao"
-              class="form-control"
-              [(ngModel)]="descricao"
-              [class.is-invalid]="descricao.length > 0 && !isDescricaoValid"
-              [class.is-valid]="isDescricaoValid"
-              placeholder="Digite a descrição da tarefa..."
-              rows="4"
-              maxlength="500"
-              required
-            ></textarea>
-            <div *ngIf="descricao.length > 0 && !isDescricaoValid" class="invalid-feedback">
-              A descrição deve ter pelo menos 5 caracteres.
-            </div>
-            <div *ngIf="isDescricaoValid" class="valid-feedback">
-              Descrição válida!
-            </div>
-          </div>
-
-          <!-- Informações adicionais -->
-          <div class="alert alert-info d-flex align-items-start">
-            <i class="fas fa-info-circle me-2 mt-1"></i>
-            <div>
-              <strong>Informações:</strong><br />
-              <small>
-                • A tarefa será criada com status <strong>"A Fazer"</strong><br />
-                • Data: {{ currentDate || getCurrentDate() }}
-              </small>
-            </div>
-          </div>
-
-        </div>
-
-        <!-- Footer -->
-        <div class="modal-footer">
-          <button
-            type="button"
-            class="btn btn-secondary"
-            (click)="onCancel()"
-            [disabled]="isSubmitting"
-          >
-            <i class="fas fa-times me-1"></i> Cancelar
-          </button>
-          <button
-            type="submit"
-            class="btn btn-primary"
-            [disabled]="!isFormValid || isSubmitting"
-          >
-            <i class="fas fa-plus me-1" *ngIf="!isSubmitting"></i>
-            <i class="fas fa-spinner fa-spin me-1" *ngIf="isSubmitting"></i>
-            {{ isSubmitting ? 'Criando...' : 'Criar Tarefa' }}
-          </button>
-        </div>
-      </form>
     </div>
   </div>
-</div>
-
-<!-- Backdrop -->
-<div *ngIf="isOpen" class="modal-backdrop fade show"></div>
-
+}
