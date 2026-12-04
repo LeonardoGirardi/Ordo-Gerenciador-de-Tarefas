@@ -1,85 +1,78 @@
-import { Component, Input, Output, EventEmitter } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { TaskService, Task } from '../../services/task.service';
+import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import type { Task } from '../../core/models/task.model';
+import { TaskService } from '../../core/services/task.service';
+import { toIsoDate } from '../../core/utils/date.util';
 
 @Component({
   selector: 'app-new-task-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [ReactiveFormsModule],
   templateUrl: './new-task-modal.component.html',
-  styleUrls: ['./new-task-modal.component.css']
+  styleUrls: ['./new-task-modal.component.css'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class NewTaskModalComponent {
-  @Input() isOpen = false;
-  @Input() currentDate = '';
-  @Output() taskCreated = new EventEmitter<Task>();
-  @Output() modalClosed = new EventEmitter<void>();
+  private readonly fb = inject(FormBuilder);
+  private readonly taskService = inject(TaskService);
 
-  titulo = '';
-  descricao = '';
-  isSubmitting = false;
+  readonly isOpen = input(false);
+  readonly currentDate = input('');
 
-  constructor(private taskService: TaskService) {}
+  readonly taskCreated = output<Task>();
+  readonly modalClosed = output<void>();
 
-  get isTituloValid(): boolean {
-    return this.titulo.trim().length >= 3;
-  }
+  // Bounds match the server-side schema, so validation agrees on both sides.
+  readonly form = this.fb.nonNullable.group({
+    title: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(140)]],
+    description: ['', [Validators.maxLength(2000)]],
+  });
 
-  get isDescricaoValid(): boolean {
-    return this.descricao.trim().length >= 5;
-  }
+  readonly submitting = signal(false);
+  readonly error = signal('');
 
-  get isFormValid(): boolean {
-    return this.isTituloValid && this.isDescricaoValid;
-  }
-
-  onSubmit(): void {
-    if (!this.isFormValid || this.isSubmitting) {
+  submit(): void {
+    if (this.form.invalid || this.submitting()) {
+      this.form.markAllAsTouched();
       return;
     }
 
-    this.isSubmitting = true;
+    this.submitting.set(true);
+    this.error.set('');
 
-    const newTask: Omit<Task, 'id'> = {
-      titulo: this.titulo.trim(),
-      descricao: this.descricao.trim(),
-      status: 'todo',
-      data: this.currentDate || this.getCurrentDate()
-    };
+    const { title, description } = this.form.getRawValue();
 
-    this.taskService.createTask(newTask).subscribe({
-      next: (createdTask) => {
-        this.taskCreated.emit(createdTask);
-        this.resetForm();
-        this.isSubmitting = false;
-      },
-      error: () => {
-        // Aqui você pode mostrar erro com snackbar/toast, se desejar
-        this.isSubmitting = false;
-      }
-    });
+    this.taskService
+      .create({
+        title: title.trim(),
+        description: description.trim(),
+        status: 'todo',
+        dueDate: this.currentDate() || toIsoDate(new Date()),
+      })
+      .subscribe({
+        next: (task) => {
+          this.taskCreated.emit(task);
+          this.reset();
+        },
+        error: () => {
+          this.submitting.set(false);
+          this.error.set('Não foi possível criar a tarefa. Tente novamente.');
+        },
+      });
   }
 
-  onCancel(): void {
-    this.resetForm();
+  cancel(): void {
+    this.reset();
     this.modalClosed.emit();
   }
 
-  private resetForm(): void {
-    this.titulo = '';
-    this.descricao = '';
-    this.isSubmitting = false;
-  }
-
-  getCurrentDate(): string {
-    const now = new Date();
-    return now.toISOString().split('T')[0];
-  }
-
   onBackdropClick(event: Event): void {
-    if (event.target === event.currentTarget) {
-      this.onCancel();
-    }
+    if (event.target === event.currentTarget) this.cancel();
+  }
+
+  private reset(): void {
+    this.form.reset();
+    this.submitting.set(false);
+    this.error.set('');
   }
 }

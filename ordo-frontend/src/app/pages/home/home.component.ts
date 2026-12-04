@@ -1,73 +1,60 @@
-import { Component, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { RouterModule, Router, ActivatedRoute } from '@angular/router';
-import { TaskService, Task } from '../../services/task.service';
-import { AuthService } from '../../services/auth.service';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
+import type { Task } from '../../core/models/task.model';
+import { AuthService } from '../../core/services/auth.service';
+import { TaskService } from '../../core/services/task.service';
+import { formatIsoDate, toIsoDate } from '../../core/utils/date.util';
 
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [CommonModule, RouterModule],
   templateUrl: './home.component.html',
-  styleUrls: ['./home.component.css']
+  styleUrls: ['./home.component.css'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class HomeComponent implements OnInit {
-  currentDate: string = '';
-  userName: string = '';
-  tarefas: Task[] = [];
-  pendentes: number = 0;
-  emAndamento: number = 0;
-  concluidas: number = 0;
-  progresso: number = 0;
+export class HomeComponent {
+  private readonly router = inject(Router);
+  private readonly taskService = inject(TaskService);
+  private readonly auth = inject(AuthService);
 
-  constructor(
-    private router: Router,
-    private route: ActivatedRoute,
-    private taskService: TaskService,
-    private authService: AuthService
-  ) {}
+  readonly currentDate = signal(toIsoDate(new Date()));
+  readonly tasks = signal<readonly Task[]>([]);
+  readonly loading = signal(true);
 
-  ngOnInit(): void {
-    const params = this.route.snapshot.queryParams;
-    this.currentDate = params['date'] || this.getCurrentDate();
+  readonly userName = computed(() => this.auth.user()?.name ?? '');
+  readonly formattedDate = computed(() => formatIsoDate(this.currentDate()));
 
-    this.authService.getCurrentUser().subscribe(user => {
-      if (user) this.userName = user.name;
-    });
+  // Derived from one source of truth, so the counters cannot drift apart.
+  readonly counts = computed(() => {
+    const tasks = this.tasks();
+    const todo = tasks.filter((task) => task.status === 'todo').length;
+    const inProgress = tasks.filter((task) => task.status === 'in-progress').length;
+    const completed = tasks.filter((task) => task.status === 'completed').length;
 
-    this.taskService.getTasksByDate(this.currentDate).subscribe(tasks => {
-      this.tarefas = tasks;
-      this.pendentes = tasks.filter(t => t.status === 'todo').length;
-      this.emAndamento = tasks.filter(t => t.status === 'in-progress').length;
-      this.concluidas = tasks.filter(t => t.status === 'completed').length;
-      const total = this.tarefas.length;
-      this.progresso = total > 0 ? Math.round((this.concluidas / total) * 100) : 0;
-    });
-  }
+    return {
+      todo,
+      inProgress,
+      completed,
+      total: tasks.length,
+      progress: tasks.length > 0 ? Math.round((completed / tasks.length) * 100) : 0,
+    };
+  });
 
-  private getCurrentDate(): string {
-    return new Date().toISOString().split('T')[0];
-  }
-
-  getFormattedDate(): string {
-    return new Date(this.currentDate + 'T00:00:00').toLocaleDateString('pt-BR', {
-      weekday: 'long',
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-      timeZone: 'America/Sao_Paulo'
+  constructor() {
+    this.taskService.list({ date: this.currentDate() }).subscribe({
+      next: (tasks) => {
+        this.tasks.set(tasks);
+        this.loading.set(false);
+      },
+      error: () => this.loading.set(false),
     });
   }
 
-  irParaKanban() {
-    this.router.navigate(['/kanban'], { queryParams: { date: this.currentDate } });
+  goToBoard(): void {
+    void this.router.navigate(['/kanban'], { queryParams: { date: this.currentDate() } });
   }
 
-  criarTarefa() {
-    this.irParaKanban(); // ou abrir modal
-  }
-
-  verRelatorio() {
-    alert('Funcionalidade de relatório ainda não implementada');
+  goToCalendar(): void {
+    void this.router.navigate(['/calendar']);
   }
 }

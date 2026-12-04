@@ -34,28 +34,19 @@
 
       <!-- Right side actions -->
       <ul class="navbar-nav ms-auto align-items-center">
-        <!-- Notifications -->
-        <li class="nav-item">
-          <button class="btn btn-link nav-icon-btn position-relative" type="button" title="Notificações">
-            <i class="fas fa-bell"></i>
-            <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger notification-badge">
-              3
-            </span>
-          </button>
-        </li>
 
         <!-- Nome do usuário -->
         <a class="nav-link px-3 py-2 d-flex align-items-center" [routerLink]="'/profile'" routerLinkActive="active">
           <i class="fas fa-user me-2"></i>
-          <span class="d-none d-md-inline">{{ userName }}</span>
+          <span class="d-none d-md-inline">{{ userName() }}</span>
         </a>
 
 
         <!-- Logout (último item à direita) -->
         <li class="nav-item">
-          <a class="nav-link px-3 py-2 text-danger" (click)="logout()" style="cursor: pointer;">
+          <button type="button" class="btn btn-link nav-link px-3 py-2 text-danger" (click)="logout()">
             <i class="fas fa-sign-out-alt me-2"></i>Sair
-          </a>
+          </button>
         </li>
       </ul>
     </div>

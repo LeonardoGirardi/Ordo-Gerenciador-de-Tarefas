@@ -1,0 +1,40 @@
+# Development override: hot reload for both halves, source bind-mounted.
+#
+#   docker compose -f compose.yaml -f compose.dev.yaml up
+#
+# Frontend: http://localhost:4200 (proxies /api to the backend container)
+# Backend:  http://localhost:3000
+#
+# Set DEV_WEB_PORT / DEV_API_PORT in .env if those host ports are taken.
+
+services:
+  backend:
+    build:
+      target: dev
+    environment:
+      NODE_ENV: development
+      LOG_LEVEL: debug
+      CORS_ORIGINS: http://localhost:4200,http://localhost:8080
+    command: npm run dev
+    volumes:
+      - ./ordo-backend:/app
+      # Anonymous volume: keeps the image's node_modules, which were installed
+      # for Alpine, from being shadowed by the host directory.
+      - /app/node_modules
+    ports:
+      # Overridable: another project may already own these ports.
+      - '127.0.0.1:${DEV_API_PORT:-3000}:3000'
+
+  frontend:
+    build:
+      target: dev
+    volumes:
+      - ./ordo-frontend:/app
+      - /app/node_modules
+    # !override replaces the base file's port list instead of appending to it:
+    # nginx is not running in this stage, so :8080 would map to nothing.
+    ports: !override
+      - '${DEV_WEB_PORT:-4200}:4200'
+    depends_on:
+      backend:
+        condition: service_started

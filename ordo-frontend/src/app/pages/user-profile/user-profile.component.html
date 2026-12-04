@@ -1,71 +1,140 @@
-<div class="container-fluid mt-5 ">
+<div class="container-fluid mt-5">
   <div class="row justify-content-center">
     <div class="col-lg-8 col-xl-6">
       <div class="profile-container">
-        <!-- Header -->
         <div class="profile-header">
           <i class="fas fa-user-circle"></i>
           <h2>Perfil do Usuário</h2>
         </div>
 
-        <!-- User Info Card -->
         <div class="user-info-card">
           <div class="info-label">
             <i class="fas fa-envelope"></i>
             Email
           </div>
-          <div class="info-value">{{ email }}</div>
+          <div class="info-value">{{ email() }}</div>
         </div>
 
-        <!-- Update Name Form -->
-        <div class="form-section name-section" *ngIf="profileForm">
+        <div class="form-section name-section">
           <div class="section-header">
             <i class="fas fa-user-edit"></i>
             <h4>Atualizar Nome</h4>
           </div>
-          <form [formGroup]="profileForm" (ngSubmit)="updateName()">
+
+          <form [formGroup]="nameForm" (ngSubmit)="submitName()" novalidate>
             <div class="mb-3">
-              <label class="form-label">
+              <label class="form-label" for="profileName">
                 <i class="fas fa-user"></i>
                 Nome
               </label>
-              <input class="form-control" formControlName="name" placeholder="Digite seu nome">
+              <input
+                id="profileName"
+                class="form-control"
+                formControlName="name"
+                placeholder="Digite seu nome"
+                autocomplete="name"
+                [class.is-invalid]="nameForm.controls.name.touched && nameForm.controls.name.invalid"
+              />
+              @if (nameForm.controls.name.touched && nameForm.controls.name.invalid) {
+                <div class="invalid-feedback">Informe um nome com ao menos 2 caracteres.</div>
+              }
             </div>
-            <button class="btn btn-custom btn-update-name" type="submit">
+
+            <button
+              class="btn btn-custom btn-update-name"
+              type="submit"
+              [disabled]="nameForm.invalid || savingName()"
+            >
               <i class="fas fa-save"></i>
-              Atualizar Nome
+              {{ savingName() ? 'Salvando...' : 'Atualizar Nome' }}
             </button>
+
+            @if (nameFeedback(); as feedback) {
+              <div
+                class="alert mt-3 mb-0"
+                role="status"
+                [class.alert-success]="feedback.type === 'success'"
+                [class.alert-danger]="feedback.type === 'error'"
+              >
+                {{ feedback.text }}
+              </div>
+            }
           </form>
         </div>
 
-        <!-- Custom Divider -->
-        <hr class="custom-divider" *ngIf="passwordForm">
+        <hr class="custom-divider" />
 
-        <!-- Update Password Form -->
-        <div class="form-section password-section" *ngIf="passwordForm">
+        <div class="form-section password-section">
           <div class="section-header">
             <i class="fas fa-key"></i>
             <h4>Alterar Senha</h4>
           </div>
-          <form [formGroup]="passwordForm" (ngSubmit)="updatePassword()">
+
+          <form [formGroup]="passwordForm" (ngSubmit)="submitPassword()" novalidate>
             <div class="mb-3">
-              <label class="form-label">
+              <label class="form-label" for="currentPassword">
                 <i class="fas fa-lock"></i>
                 Senha Atual
               </label>
-              <input type="password" class="form-control" formControlName="currentPassword" placeholder="Digite sua senha atual">
+              <input
+                id="currentPassword"
+                type="password"
+                class="form-control"
+                formControlName="currentPassword"
+                placeholder="Digite sua senha atual"
+                autocomplete="current-password"
+              />
             </div>
+
             <div class="mb-3">
-              <label class="form-label">
+              <label class="form-label" for="newPassword">
                 <i class="fas fa-lock-open"></i>
                 Nova Senha
               </label>
-              <input type="password" class="form-control" formControlName="newPassword" placeholder="Digite sua nova senha">
+              <input
+                id="newPassword"
+                type="password"
+                class="form-control"
+                formControlName="newPassword"
+                placeholder="Mínimo 8 caracteres"
+                autocomplete="new-password"
+                [class.is-invalid]="
+                  passwordForm.controls.newPassword.touched &&
+                  passwordForm.controls.newPassword.invalid
+                "
+              />
+              @if (
+                passwordForm.controls.newPassword.touched &&
+                passwordForm.controls.newPassword.invalid
+              ) {
+                <div class="invalid-feedback">A nova senha precisa ter ao menos 8 caracteres.</div>
+              }
             </div>
-            <button class="btn btn-custom btn-update-password" type="submit">
+
+            <p class="text-muted small">
+              Por segurança, alterar a senha encerra todas as sessões ativas e você precisará
+              entrar novamente.
+            </p>
+
+            <button
+              class="btn btn-custom btn-update-password"
+              type="submit"
+              [disabled]="passwordForm.invalid || savingPassword()"
+            >
               <i class="fas fa-shield-alt"></i>
-              Atualizar Senha
+              {{ savingPassword() ? 'Salvando...' : 'Atualizar Senha' }}
             </button>
+
+            @if (passwordFeedback(); as feedback) {
+              <div
+                class="alert mt-3 mb-0"
+                role="alert"
+                [class.alert-success]="feedback.type === 'success'"
+                [class.alert-danger]="feedback.type === 'error'"
+              >
+                {{ feedback.text }}
+              </div>
+            }
           </form>
         </div>
       </div>
